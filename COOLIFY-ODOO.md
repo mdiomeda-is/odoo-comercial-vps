@@ -23,6 +23,9 @@ Cargá estas (pestaña **Environment Variables**). Generá las claves con `opens
 ```
 POSTGRES_USER=odoo
 POSTGRES_PASSWORD=<clave fuerte>
+ODOO_MASTER_PASSWD=<openssl rand -hex 24>   # contraseña maestra, distinta por ambiente
+ODOO_WORKERS=0
+ODOO_MEM_LIMIT=2g
 ODOO_DB_NAME=comercial
 ODOO_ADMIN_LOGIN=admin@tudominio.com
 ODOO_ADMIN_PASSWORD=<clave fuerte>
@@ -54,29 +57,35 @@ Coolify emite el certificado (Let's Encrypt) automáticamente.
 Clic en **Deploy**. Coolify construye la imagen (clona los módulos ADHOC 19.0) y levanta
 **db + odoo**. Odoo arranca pero la base `comercial` todavía no existe (paso 6).
 
-## 6) Crear la base e instalar módulos (terminal de Coolify)
-Abrí la **Terminal** del contenedor `odoo` en Coolify y corré:
+## 6) Crear la base solo con `base` (terminal de Coolify)
+Primero se crea la base vacía y se configura la empresa como argentina; recién después se
+instala Contabilidad. El plan de cuentas se elige según el país de la empresa al instalar
+`account`, y después es muy difícil cambiarlo.
+
+En la **Terminal** del contenedor `odoo`:
 ```bash
-/entrypoint.sh odoo -d "$ODOO_DB_NAME" -i "$ODOO_INIT_MODULES" \
-  --without-demo=all --stop-after-init --no-http
+/entrypoint.sh odoo -d "$ODOO_DB_NAME" -i base --stop-after-init --no-http
 ```
-Mirá que termine con **`Modules loaded.`** sin `CRITICAL`.
-**→ Acá se valida si AFIP 19 (`l10n_ar_fiscal_ws`) instala bien.** Si falta alguna lib Python,
-el error lo dice; se agrega el `pip install` al Dockerfile y re-deploy.
+Mirá que termine con **`Modules loaded.`** sin `CRITICAL`. En Odoo 19 los datos de demo no
+se instalan por defecto. Luego **Restart** del servicio odoo.
 
-Luego, en Coolify, **Restart** del servicio odoo (para que sirva la base nueva).
-
-## 7) Preconfigurar empresa + idioma
-El `docker-compose.yml` ya inyecta las variables `COMPANY_*` / `ODOO_*` al contenedor odoo,
-así que primero **confirmá/cargá** esas variables en Coolify (paso 3, con tus datos reales) y
-hacé **Redeploy** (los volúmenes persisten, no perdés la base). Después, en la terminal del
-contenedor `odoo`:
+## 7) Preconfigurar empresa + idioma + admin
+El `docker-compose.yml` inyecta las variables `COMPANY_*` / `ODOO_*`: confirmalas en Coolify
+(paso 3, con datos reales) y hacé **Redeploy** si las cambiaste (los volúmenes persisten).
+En la terminal del contenedor `odoo`:
 ```bash
 python3 /preconfigure.py
 ```
-Carga empresa, admin, **instala es_AR de forma robusta** y fija **`web.base.url`** en https
-(links internos correctos). Entrás a `https://odoo.tudominio.com` con
-`ODOO_ADMIN_LOGIN` / `ODOO_ADMIN_PASSWORD`.
+Carga empresa (país, moneda, CUIT), admin, **instala es_AR** y fija **`web.base.url`** en https.
+Autentica con `ODOO_ADMIN_LOGIN`/`ODOO_ADMIN_PASSWORD`, o con el usuario `admin` y esa misma
+contraseña, o con `admin`/`admin` (base recién creada).
+
+## 7 bis) Instalar los módulos
+```bash
+/entrypoint.sh odoo -d "$ODOO_DB_NAME" -i "$ODOO_INIT_MODULES" --stop-after-init --no-http
+```
+**→ Acá se valida si AFIP 19 (`l10n_ar_fiscal_ws`) instala bien.** Si falta alguna lib Python,
+el error lo dice; se agrega el `pip install` al Dockerfile y re-deploy. Luego **Restart**.
 
 ## 8) Config fiscal AFIP/ARCA
 Seguí **CONFIG-AFIP.md** (certificado, punto de venta, entorno homologación) y
@@ -92,5 +101,8 @@ Comparte el mismo Traefik/SSL de Coolify; no toca a Odoo.
 - `workers = 0` (threaded) → el websocket va por el 8069, por eso Coolify rutea **un solo puerto**.
 - Backups: Coolify tiene backups programados de bases Postgres (activalos en el recurso db),
   o usá `pg_dump` por terminal. Guardá también el volumen `odoo-data` (filestore).
-- Cambiá el `admin_passwd` de `config/odoo.conf` antes de producción (o sobre-escribilo con un
-  file-mount en Coolify).
+- El `odoo.conf` se genera al arrancar desde `config/odoo.conf.tpl` (ver `scripts/render-conf.sh`).
+  Contraseña maestra, base y workers salen de las variables del ambiente: si falta
+  `ODOO_MASTER_PASSWD` u `ODOO_DB_NAME`, el contenedor no arranca.
+- **Otro ambiente (pruebas/producción):** clonar el recurso en Coolify a otro environment y
+  cambiar solo las variables y el dominio. Código e imagen son los mismos.

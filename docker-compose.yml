@@ -36,8 +36,11 @@ services:
       HOST: db
       USER: ${POSTGRES_USER}
       PASSWORD: ${POSTGRES_PASSWORD}
+      # --- odoo.conf por ambiente (las lee scripts/render-conf.sh al arrancar) ---
+      ODOO_MASTER_PASSWD: ${ODOO_MASTER_PASSWD}
+      ODOO_WORKERS: ${ODOO_WORKERS:-0}
       # --- Las lee scripts/preconfigure.py (empresa + admin + idioma + URL base) ---
-      ODOO_DB_NAME: ${ODOO_DB_NAME:-comercial}
+      ODOO_DB_NAME: ${ODOO_DB_NAME}  # obligatoria: sin default para no apuntar a otra base
       ODOO_ADMIN_LOGIN: ${ODOO_ADMIN_LOGIN}
       ODOO_ADMIN_PASSWORD: ${ODOO_ADMIN_PASSWORD}
       ODOO_BASE_URL: ${ODOO_BASE_URL}
@@ -55,6 +58,8 @@ services:
       COMPANY_CURRENCY: ${COMPANY_CURRENCY:-ARS}
       COMPANY_LANG: ${COMPANY_LANG:-es_AR}
       COMPANY_TZ: ${COMPANY_TZ:-America/Argentina/Buenos_Aires}
+    # Límite de memoria por ambiente: si pruebas se excede, cae pruebas, no producción.
+    mem_limit: ${ODOO_MEM_LIMIT:-2g}
     volumes:
       - odoo-data:/var/lib/odoo
     expose:

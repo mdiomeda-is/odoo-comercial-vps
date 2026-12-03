@@ -18,7 +18,7 @@ common = xmlrpc.client.ServerProxy(f"{URL}/xmlrpc/2/common")
 models = xmlrpc.client.ServerProxy(f"{URL}/xmlrpc/2/object")
 
 uid = None
-for login, pwd in [(NEW_LOGIN, NEW_PASSWORD), ("admin", "admin")]:
+for login, pwd in [(NEW_LOGIN, NEW_PASSWORD), ("admin", NEW_PASSWORD), ("admin", "admin")]:
     try:
         cand = common.authenticate(DB, login, pwd, {})
         if cand:

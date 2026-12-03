@@ -2,5 +2,11 @@
 .env
 backups/
 
-# NOTA: config/odoo.conf SÍ se versiona (no tiene secretos de DB; cambiá el admin_passwd
-# antes de producción o sobre-escribilo con un file-mount en Coolify).
+# Archivos que agrega Google Drive al sincronizar
+desktop.ini
+
+# NOTA: config/odoo.conf.tpl SÍ se versiona: es una plantilla sin secretos.
+# Los valores reales (contraseña maestra, base, workers) van en las variables de Coolify.
+
+# Python compilado
+__pycache__/
